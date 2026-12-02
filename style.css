@@ -1,0 +1,133 @@
+/* ---------- 1. Variables (change colours in ONE place) ---------- */
+:root {
+  --bg-page: #f4f5f7;
+  --bg-column: #e4e7ec;
+  --bg-card: #ffffff;
+  --text-main: #1f2933;
+  --text-muted: #667085;
+  --accent: #3b5bdb;
+
+  --priority-low: #2f9e44;      /* green  */
+  --priority-medium: #f08c00;   /* orange */
+  --priority-high: #e03131;     /* red    */
+}
+
+/* ---------- 2. Reset: stops sizes from surprising you ---------- */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, Arial, sans-serif;
+  background: var(--bg-page);
+  color: var(--text-main);
+  padding: 20px;
+}
+
+/* ---------- 3. Header and form ---------- */
+.app-header {
+  margin-bottom: 24px;
+}
+
+.app-title {
+  margin-bottom: 12px;
+}
+
+.task-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.task-input,
+.task-priority,
+.add-button {
+  padding: 8px 12px;
+  font-size: 1rem;
+  border: 1px solid #c5cad3;
+  border-radius: 6px;
+}
+
+.task-input {
+  flex: 1;
+  min-width: 200px;
+}
+
+.add-button {
+  background: var(--accent);
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+/* ---------- 4. The board: 3 equal columns ---------- */
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.column {
+  background: var(--bg-column);
+  border-radius: 8px;
+  padding: 12px;
+  min-height: 300px;   /* empty column still looks like a drop area */
+}
+
+.column-title {
+  font-size: 1.1rem;
+  margin-bottom: 12px;
+}
+
+.task-count {
+  color: var(--text-muted);
+  font-weight: normal;
+}
+
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---------- 5. The task card (ONE style for ALL cards) ---------- */
+.task-card {
+  background: var(--bg-card);
+  border-radius: 6px;
+  padding: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.task-title {
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+
+.task-due {
+  margin-top: 8px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* ---------- 6. Priority labels ---------- */
+.priority {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: white;
+}
+
+.priority-low    { background: var(--priority-low); }
+.priority-medium { background: var(--priority-medium); }
+.priority-high   { background: var(--priority-high); }
+
+/* ---------- 7. Small screens (stretch goal) ---------- */
+@media (max-width: 700px) {
+  .board {
+    grid-template-columns: 1fr;
+  }
+}

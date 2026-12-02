@@ -1,31 +1,39 @@
 /* ---------- 0. Font (falls back to system font if offline) ---------- */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-/* ---------- 1. Variables (change colours in ONE place) ---------- */
+/* ---------- 1. Variables: the whole dark theme lives here ---------- */
 :root {
-  --bg-card: #ffffff;
-  --text-main: #1e293b;
-  --text-muted: #64748b;
-  --border: #e2e8f0;
-  --accent: #6366f1;
-  --accent-dark: #4f46e5;
+  color-scheme: dark;              /* dark dropdowns, scrollbars, inputs */
+
+  --bg-page: #0b1020;
+  --bg-column: rgba(255, 255, 255, 0.04);
+  --bg-card: #161c33;
+  --bg-input: #0f1428;
+
+  --text-main: #e8ecf8;
+  --text-muted: #8b94b3;
+  --border: rgba(255, 255, 255, 0.09);
+
+  --accent: #8b5cf6;
+  --accent-dark: #6d28d9;
+  --accent-glow: rgba(139, 92, 246, 0.45);
 
   /* column accent colours */
-  --col-todo: #6366f1;
-  --col-progress: #f59e0b;
-  --col-done: #10b981;
+  --col-todo: #8b5cf6;
+  --col-progress: #fbbf24;
+  --col-done: #34d399;
 
-  /* priority colours: solid + soft tint */
-  --priority-low: #059669;
-  --priority-low-bg: #d1fae5;
-  --priority-medium: #d97706;
-  --priority-medium-bg: #fef3c7;
-  --priority-high: #dc2626;
-  --priority-high-bg: #fee2e2;
+  /* priority colours: bright text + dark tinted background */
+  --priority-low: #34d399;
+  --priority-low-bg: rgba(52, 211, 153, 0.14);
+  --priority-medium: #fbbf24;
+  --priority-medium-bg: rgba(251, 191, 36, 0.14);
+  --priority-high: #f87171;
+  --priority-high-bg: rgba(248, 113, 113, 0.14);
 
-  --radius: 14px;
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
-  --shadow-md: 0 8px 20px rgba(15, 23, 42, 0.12);
+  --radius: 16px;
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 14px 30px rgba(0, 0, 0, 0.5);
 }
 
 /* ---------- 2. Reset ---------- */
@@ -40,7 +48,12 @@ body {
   color: var(--text-main);
   min-height: 100vh;
   padding: 32px 24px;
-  background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 50%, #fdf2f8 100%);
+  background-color: var(--bg-page);
+  /* two soft coloured glows behind everything */
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(139, 92, 246, 0.22), transparent 40%),
+    radial-gradient(circle at 85% 90%, rgba(236, 72, 153, 0.16), transparent 40%);
+  background-attachment: fixed;
 }
 
 /* ---------- 3. Header and form ---------- */
@@ -59,7 +72,7 @@ body {
   font-weight: 800;
   letter-spacing: -0.03em;
   margin-bottom: 16px;
-  background: linear-gradient(90deg, #4f46e5, #ec4899);
+  background: linear-gradient(90deg, #a78bfa, #f472b6);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -70,10 +83,11 @@ body {
   gap: 10px;
   flex-wrap: wrap;
   padding: 14px;
-  background: var(--bg-card);
+  background: var(--bg-column);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(8px);
 }
 
 .task-input,
@@ -84,17 +98,25 @@ body {
   padding: 11px 14px;
   border-radius: 10px;
   border: 1px solid var(--border);
-  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s, background 0.2s;
+  color: var(--text-main);
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+}
+
+.task-input,
+.task-priority {
+  background: var(--bg-input);
 }
 
 .task-input {
   flex: 1;
   min-width: 200px;
-  background: #f8fafc;
+}
+
+.task-input::placeholder {
+  color: var(--text-muted);
 }
 
 .task-priority {
-  background: #f8fafc;
   cursor: pointer;
 }
 
@@ -102,8 +124,7 @@ body {
 .task-priority:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.18);
-  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.25);
 }
 
 .add-button {
@@ -112,12 +133,12 @@ body {
   border: none;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+  box-shadow: 0 4px 16px var(--accent-glow);
 }
 
 .add-button:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.45);
+  box-shadow: 0 6px 22px var(--accent-glow);
 }
 
 .add-button:active {
@@ -133,9 +154,9 @@ body {
 }
 
 .column {
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: var(--bg-column);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
   border-top: 4px solid var(--accent);
   border-radius: var(--radius);
   padding: 16px;
@@ -162,8 +183,8 @@ body {
 
 .task-count {
   font-weight: 600;
-  color: var(--text-muted);
-  background: #f1f5f9;
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.08);
   padding: 2px 8px;
   border-radius: 999px;
   letter-spacing: 0;
@@ -184,18 +205,24 @@ body {
   padding: 14px 16px;
   box-shadow: var(--shadow-sm);
   cursor: grab;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .task-card:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-md);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 /* coloured left edge based on the priority label inside the card */
 .task-card:has(.priority-low)    { border-left-color: var(--priority-low); }
 .task-card:has(.priority-medium) { border-left-color: var(--priority-medium); }
 .task-card:has(.priority-high)   { border-left-color: var(--priority-high); }
+
+/* keep the left edge colour on hover too */
+.task-card:has(.priority-low):hover    { border-left-color: var(--priority-low); }
+.task-card:has(.priority-medium):hover { border-left-color: var(--priority-medium); }
+.task-card:has(.priority-high):hover   { border-left-color: var(--priority-high); }
 
 .task-title {
   font-size: 1rem;
@@ -225,13 +252,14 @@ body {
   font-weight: 700;
 }
 
-/* small coloured dot before the text */
+/* small glowing dot before the text */
 .priority::before {
   content: "";
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: currentColor;
+  box-shadow: 0 0 8px currentColor;
 }
 
 .priority-low    { color: var(--priority-low);    background: var(--priority-low-bg); }

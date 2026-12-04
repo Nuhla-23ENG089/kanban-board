@@ -1,9 +1,9 @@
-/* ---------- 0. Font (falls back to system font if offline) ---------- */
+/* ---------- 0. Font ---------- */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-/* ---------- 1. Variables: the whole dark theme lives here ---------- */
+/* ---------- 1. Variables ---------- */
 :root {
-  color-scheme: dark;              /* dark dropdowns, scrollbars, inputs */
+  color-scheme: dark;
 
   --bg-page: #0b1020;
   --bg-column: rgba(255, 255, 255, 0.04);
@@ -18,12 +18,10 @@
   --accent-dark: #6d28d9;
   --accent-glow: rgba(139, 92, 246, 0.45);
 
-  /* column accent colours */
   --col-todo: #8b5cf6;
   --col-progress: #fbbf24;
   --col-done: #34d399;
 
-  /* priority colours: bright text + dark tinted background */
   --priority-low: #34d399;
   --priority-low-bg: rgba(52, 211, 153, 0.14);
   --priority-medium: #fbbf24;
@@ -49,7 +47,6 @@ body {
   min-height: 100vh;
   padding: 32px 24px;
   background-color: var(--bg-page);
-  /* two soft coloured glows behind everything */
   background-image:
     radial-gradient(circle at 15% 10%, rgba(139, 92, 246, 0.22), transparent 40%),
     radial-gradient(circle at 85% 90%, rgba(236, 72, 153, 0.16), transparent 40%);
@@ -127,6 +124,12 @@ body {
   box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.25);
 }
 
+/* red outline when the user submits an empty title */
+.task-input.input-error {
+  border-color: var(--priority-high);
+  box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.25);
+}
+
 .add-button {
   background: linear-gradient(135deg, var(--accent), var(--accent-dark));
   color: white;
@@ -145,7 +148,7 @@ body {
   transform: translateY(0);
 }
 
-/* ---------- 4. The board: 3 equal columns ---------- */
+/* ---------- 4. The board ---------- */
 .board {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -160,11 +163,10 @@ body {
   border-top: 4px solid var(--accent);
   border-radius: var(--radius);
   padding: 16px;
-  min-height: 320px;   /* empty column still looks like a drop area */
+  min-height: 320px;
   box-shadow: var(--shadow-sm);
 }
 
-/* each column gets its own accent colour */
 #todo        { border-top-color: var(--col-todo); }
 #in-progress { border-top-color: var(--col-progress); }
 #done        { border-top-color: var(--col-done); }
@@ -194,9 +196,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 60px;
 }
 
-/* ---------- 5. The task card (ONE style for ALL cards) ---------- */
+/* ---------- 5. The task card ---------- */
 .task-card {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -204,7 +207,6 @@ body {
   border-radius: 12px;
   padding: 14px 16px;
   box-shadow: var(--shadow-sm);
-  cursor: grab;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
@@ -214,14 +216,11 @@ body {
   border-color: rgba(255, 255, 255, 0.18);
 }
 
-/* coloured left edge based on the priority label inside the card */
-.task-card:has(.priority-low)    { border-left-color: var(--priority-low); }
-.task-card:has(.priority-medium) { border-left-color: var(--priority-medium); }
-.task-card:has(.priority-high)   { border-left-color: var(--priority-high); }
-
-/* keep the left edge colour on hover too */
+.task-card:has(.priority-low),
 .task-card:has(.priority-low):hover    { border-left-color: var(--priority-low); }
+.task-card:has(.priority-medium),
 .task-card:has(.priority-medium):hover { border-left-color: var(--priority-medium); }
+.task-card:has(.priority-high),
 .task-card:has(.priority-high):hover   { border-left-color: var(--priority-high); }
 
 .task-title {
@@ -229,6 +228,24 @@ body {
   font-weight: 600;
   line-height: 1.35;
   margin-bottom: 10px;
+  word-break: break-word;
+  cursor: text;
+}
+
+/* edit box that replaces the title on double-click */
+.task-edit-input {
+  width: 100%;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 6px 8px;
+  margin-bottom: 10px;
+  color: var(--text-main);
+  background: var(--bg-input);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.25);
 }
 
 .task-due {
@@ -252,7 +269,6 @@ body {
   font-weight: 700;
 }
 
-/* small glowing dot before the text */
 .priority::before {
   content: "";
   width: 7px;
@@ -266,7 +282,55 @@ body {
 .priority-medium { color: var(--priority-medium); background: var(--priority-medium-bg); }
 .priority-high   { color: var(--priority-high);   background: var(--priority-high-bg); }
 
-/* ---------- 7. Small screens (stretch goal) ---------- */
+/* ---------- 7. Card buttons (move + delete) ---------- */
+.task-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.move-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.icon-button {
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  min-width: 34px;
+  padding: 7px 10px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s;
+}
+
+.icon-button:hover {
+  color: var(--text-main);
+  background: rgba(139, 92, 246, 0.25);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.icon-button.delete:hover {
+  color: var(--priority-high);
+  background: var(--priority-high-bg);
+  border-color: var(--priority-high);
+}
+
+.icon-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- 8. Small screens ---------- */
 @media (max-width: 700px) {
   body {
     padding: 20px 14px;

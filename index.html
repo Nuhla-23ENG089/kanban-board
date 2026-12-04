@@ -12,7 +12,7 @@
     <h1 class="app-title">My Kanban Board</h1>
 
     <form class="task-form">
-      <input type="text" class="task-input" placeholder="New task title">
+      <input type="text" class="task-input" placeholder="New task title" maxlength="80" autocomplete="off">
       <select class="task-priority">
         <option value="low">Low</option>
         <option value="medium">Medium</option>
@@ -24,61 +24,19 @@
 
   <main class="board">
 
-    <section class="column" id="todo">
-      <h2 class="column-title">To Do <span class="task-count">(3)</span></h2>
-      <div class="task-list">
-
-        <article class="task-card">
-          <h3 class="task-title">Design the logo</h3>
-          <span class="priority priority-high">High</span>
-          <p class="task-due">Due: 5 Dec</p>
-        </article>
-
-        <article class="task-card">
-          <h3 class="task-title">Write the project report</h3>
-          <span class="priority priority-medium">Medium</span>
-          <p class="task-due">Due: 12 Dec</p>
-        </article>
-
-        <article class="task-card">
-          <h3 class="task-title">Tidy the desk</h3>
-          <span class="priority priority-low">Low</span>
-          <p class="task-due">Due: 20 Dec</p>
-        </article>
-
-      </div>
+    <section class="column" id="todo" data-status="todo">
+      <h2 class="column-title">To Do <span class="task-count">(0)</span></h2>
+      <div class="task-list"></div>
     </section>
 
-    <section class="column" id="in-progress">
-      <h2 class="column-title">In Progress <span class="task-count">(2)</span></h2>
-      <div class="task-list">
-
-        <article class="task-card">
-          <h3 class="task-title">Build the circuit</h3>
-          <span class="priority priority-high">High</span>
-          <p class="task-due">Due: 8 Dec</p>
-        </article>
-
-        <article class="task-card">
-          <h3 class="task-title">Study for networks exam</h3>
-          <span class="priority priority-medium">Medium</span>
-          <p class="task-due">Due: 15 Dec</p>
-        </article>
-
-      </div>
+    <section class="column" id="in-progress" data-status="doing">
+      <h2 class="column-title">In Progress <span class="task-count">(0)</span></h2>
+      <div class="task-list"></div>
     </section>
 
-    <section class="column" id="done">
-      <h2 class="column-title">Done <span class="task-count">(1)</span></h2>
-      <div class="task-list">
-
-        <article class="task-card">
-          <h3 class="task-title">Set up Git repository</h3>
-          <span class="priority priority-low">Low</span>
-          <p class="task-due">Due: 1 Dec</p>
-        </article>
-
-      </div>
+    <section class="column" id="done" data-status="done">
+      <h2 class="column-title">Done <span class="task-count">(0)</span></h2>
+      <div class="task-list"></div>
     </section>
 
   </main>

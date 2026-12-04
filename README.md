@@ -1,44 +1,59 @@
-# Kanban Board (Static Layout)
+# Kanban Board
 
-A static Kanban board layout built with plain HTML and CSS. It has three columns (To Do, In Progress, Done) with sample task cards. JavaScript will be added in week 2.
+An interactive Kanban board built with HTML, CSS and vanilla JavaScript. Add tasks, move them between **To Do**, **In Progress** and **Done**, and delete them. The page is redrawn from a single `tasks` array.
+
+**🔗 Live demo:** https://nuhla-23eng089.github.io/kanban-board/
+
+## Screenshots
+
+| Desktop | Mobile |
+|---|---|
+| ![Desktop view](screenshots/desktop.png) | ![Mobile view](screenshots/mobile.png) |
 
 ## Features
 
-- Semantic HTML structure (`header`, `main`, `section`, `article`)
-- Three equal columns using CSS Grid
-- One reusable `.task-card` style for every card
-- Priority labels (Low, Medium, High) coloured with CSS variables
-- Responsive: columns stack vertically on screens narrower than 700px
-- "Add task" form (not functional yet)
+- Add tasks with a title and a priority (Low, Medium, High)
+- Empty or whitespace-only titles are rejected
+- Move tasks left and right across three columns
+- Delete tasks with a confirmation prompt
+- Double-click a task title to edit it
+- Column counts always match the data
+- Dark theme, responsive layout (columns stack under 700px)
+
+## How It Works
+
+- **Single source of truth:** all tasks live in a `tasks` array in `script.js`.
+- **`render()`** rebuilds every column from that array. The page is never edited directly.
+- **Event delegation:** one click listener on the board handles every move and delete button, including buttons on cards created later.
+- **CSS variables** control the colours, so the theme can be changed in one place.
+
+## How to Run
+
+1. Clone the repository:
+   ```
+   git clone https://github.com/nuhla-23eng089/kanban-board.git
+   ```
+2. Open `index.html` in any browser. There is nothing to install.
 
 ## Project Structure
 
 ```
 kanban-board/
-├── index.html   # page structure
-├── style.css    # layout and styling
-├── script.js    # empty for now, used next week
+├── index.html
+├── style.css
+├── script.js
+├── screenshots/
 └── README.md
 ```
 
-## How to Run
+## Known Limitations
 
-1. Clone or download this repository.
-2. Open `index.html` in any web browser. No build step or install needed.
+- Tasks are kept in memory, so they reset when the page is refreshed.
 
-## What I Learned
+## Built With
 
-- Structuring a page with semantic HTML and predictable class names
-- Building side-by-side columns with CSS Grid
-- Reusing one set of CSS rules for many components
-- Using CSS variables for consistent colours
-
-## Next Steps
-
-- Make the "Add task" form create new cards
-- Move cards between columns
-- Update the task counts automatically
+HTML5 · CSS3 (Grid, Flexbox, variables) · JavaScript (ES6)
 
 ## Author
 
-Nuhla Nihara
+Nuhla

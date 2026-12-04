@@ -6,9 +6,11 @@ An interactive Kanban board built with HTML, CSS and vanilla JavaScript. Add tas
 
 ## Screenshots
 
-| Desktop | Mobile |
-|---|---|
-| ![Desktop view](screenshots/desktop.png) | ![Mobile view](screenshots/mobile.png) |
+<p align="center">
+  <img src="screenshots/desktop.png" alt="Desktop view of the Kanban board" width="560">
+  &nbsp;&nbsp;
+  <img src="screenshots/mobile.jpeg" alt="Mobile view of the Kanban board" width="200">
+</p>
 
 ## Features
 

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A Kanban board to add, move and delete tasks across To Do, In Progress and Done columns. Built with HTML, CSS and vanilla JavaScript.">
   <title>Kanban Board</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -12,8 +13,8 @@
     <h1 class="app-title">My Kanban Board</h1>
 
     <form class="task-form">
-      <input type="text" class="task-input" placeholder="New task title" maxlength="80" autocomplete="off">
-      <select class="task-priority">
+      <input type="text" class="task-input" placeholder="New task title" maxlength="80" autocomplete="off" aria-label="New task title">
+      <select class="task-priority" aria-label="Task priority">
         <option value="low">Low</option>
         <option value="medium">Medium</option>
         <option value="high">High</option>

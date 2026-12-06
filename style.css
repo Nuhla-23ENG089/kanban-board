@@ -11,7 +11,7 @@
   --bg-input: #0f1428;
 
   --text-main: #e8ecf8;
-  --text-muted: #8b94b3;
+  --text-muted: #a3acc8;
   --border: rgba(255, 255, 255, 0.09);
 
   --accent: #8b5cf6;
@@ -87,20 +87,26 @@ body {
   backdrop-filter: blur(8px);
 }
 
+/* shared look for every input, dropdown and button in the header */
 .task-input,
 .task-priority,
-.add-button {
+.add-button,
+.search-input,
+.filter-priority,
+.tool-button {
   font-family: inherit;
   font-size: 0.95rem;
   padding: 11px 14px;
   border-radius: 10px;
   border: 1px solid var(--border);
   color: var(--text-main);
-  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s, background 0.2s, color 0.2s;
 }
 
 .task-input,
-.task-priority {
+.task-priority,
+.search-input,
+.filter-priority {
   background: var(--bg-input);
 }
 
@@ -109,22 +115,25 @@ body {
   min-width: 200px;
 }
 
-.task-input::placeholder {
+.task-input::placeholder,
+.search-input::placeholder {
   color: var(--text-muted);
 }
 
-.task-priority {
+.task-priority,
+.filter-priority {
   cursor: pointer;
 }
 
 .task-input:focus,
-.task-priority:focus {
+.task-priority:focus,
+.search-input:focus,
+.filter-priority:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.25);
 }
 
-/* red outline when the user submits an empty title */
 .task-input.input-error {
   border-color: var(--priority-high);
   box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.25);
@@ -146,6 +155,78 @@ body {
 
 .add-button:active {
   transform: translateY(0);
+}
+
+/* ---------- 3b. Toolbar: search, filter, import, clear ---------- */
+.toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.search-input {
+  flex: 1;
+  min-width: 200px;
+}
+
+.tool-button {
+  background: rgba(255, 255, 255, 0.05);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tool-button:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.25);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.tool-button.danger:hover:not(:disabled) {
+  color: var(--priority-high);
+  background: var(--priority-high-bg);
+  border-color: var(--priority-high);
+}
+
+.tool-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tool-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- 3c. Status message (loading / success / error) ---------- */
+.status-message {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  border: 1px solid var(--border);
+}
+
+.status-message:empty {
+  display: none;
+}
+
+.status-message.info {
+  color: var(--text-main);
+  background: rgba(139, 92, 246, 0.15);
+  border-color: rgba(139, 92, 246, 0.4);
+}
+
+.status-message.success {
+  color: var(--priority-low);
+  background: var(--priority-low-bg);
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.status-message.error {
+  color: var(--priority-high);
+  background: var(--priority-high-bg);
+  border-color: rgba(248, 113, 113, 0.4);
 }
 
 /* ---------- 4. The board ---------- */
@@ -199,6 +280,15 @@ body {
   min-height: 60px;
 }
 
+.empty-message {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 18px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
 /* ---------- 5. The task card ---------- */
 .task-card {
   background: var(--bg-card);
@@ -232,7 +322,6 @@ body {
   cursor: text;
 }
 
-/* edit box that replaces the title on double-click */
 .task-edit-input {
   width: 100%;
   font-family: inherit;

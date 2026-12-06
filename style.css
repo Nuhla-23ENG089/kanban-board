@@ -1,21 +1,28 @@
 /* ---------- 0. Font ---------- */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-/* ---------- 1. Variables ---------- */
-:root {
+/* ---------- 1. Theme variables (dark is the default) ---------- */
+:root,
+:root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-page: #0b1020;
-  --bg-column: rgba(255, 255, 255, 0.04);
-  --bg-card: #161c33;
-  --bg-input: #0f1428;
+  --bg-page: #080b16;
+  --glow-1: rgba(139, 92, 246, 0.26);
+  --glow-2: rgba(236, 72, 153, 0.16);
+  --glow-3: rgba(34, 211, 238, 0.10);
 
-  --text-main: #e8ecf8;
-  --text-muted: #a3acc8;
-  --border: rgba(255, 255, 255, 0.09);
+  --surface: rgba(255, 255, 255, 0.045);
+  --surface-hover: rgba(255, 255, 255, 0.09);
+  --card: #141a30;
+  --input: #0d1226;
+
+  --text: #eaeefb;
+  --muted: #a3acc8;
+  --border: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.22);
 
   --accent: #8b5cf6;
-  --accent-dark: #6d28d9;
+  --accent-2: #6d28d9;
   --accent-glow: rgba(139, 92, 246, 0.45);
 
   --col-todo: #8b5cf6;
@@ -29,12 +36,53 @@
   --priority-high: #f87171;
   --priority-high-bg: rgba(248, 113, 113, 0.14);
 
-  --radius: 16px;
+  --mark-bg: rgba(251, 191, 36, 0.35);
+
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 14px 30px rgba(0, 0, 0, 0.5);
+  --radius: 16px;
 }
 
-/* ---------- 2. Reset ---------- */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-page: #f3f4fb;
+  --glow-1: rgba(139, 92, 246, 0.16);
+  --glow-2: rgba(236, 72, 153, 0.10);
+  --glow-3: rgba(34, 211, 238, 0.12);
+
+  --surface: rgba(255, 255, 255, 0.70);
+  --surface-hover: rgba(109, 40, 217, 0.08);
+  --card: #ffffff;
+  --input: #ffffff;
+
+  --text: #1b2036;
+  --muted: #566080;
+  --border: rgba(27, 32, 54, 0.13);
+  --border-strong: rgba(27, 32, 54, 0.28);
+
+  --accent: #7c3aed;
+  --accent-2: #5b21b6;
+  --accent-glow: rgba(124, 58, 237, 0.35);
+
+  --col-todo: #7c3aed;
+  --col-progress: #d97706;
+  --col-done: #059669;
+
+  --priority-low: #047857;
+  --priority-low-bg: rgba(5, 150, 105, 0.14);
+  --priority-medium: #b45309;
+  --priority-medium-bg: rgba(217, 119, 6, 0.15);
+  --priority-high: #b91c1c;
+  --priority-high-bg: rgba(220, 38, 38, 0.12);
+
+  --mark-bg: rgba(251, 191, 36, 0.55);
+
+  --shadow-sm: 0 2px 8px rgba(27, 32, 54, 0.08);
+  --shadow-md: 0 14px 30px rgba(27, 32, 54, 0.16);
+}
+
+/* ---------- 2. Reset and base ---------- */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -43,108 +91,165 @@
 
 body {
   font-family: 'Inter', system-ui, Arial, sans-serif;
-  color: var(--text-main);
+  color: var(--text);
   min-height: 100vh;
   padding: 32px 24px;
   background-color: var(--bg-page);
   background-image:
-    radial-gradient(circle at 15% 10%, rgba(139, 92, 246, 0.22), transparent 40%),
-    radial-gradient(circle at 85% 90%, rgba(236, 72, 153, 0.16), transparent 40%);
+    radial-gradient(circle at 12% 8%, var(--glow-1), transparent 40%),
+    radial-gradient(circle at 88% 92%, var(--glow-2), transparent 40%),
+    radial-gradient(circle at 80% 10%, var(--glow-3), transparent 35%);
   background-attachment: fixed;
+  transition: background-color 0.3s, color 0.3s;
 }
 
-/* ---------- 3. Header and form ---------- */
 .app-header,
-.board {
-  max-width: 1200px;
+.board,
+.app-footer {
+  max-width: 1240px;
   margin: 0 auto;
 }
 
+/* ---------- 3. Header ---------- */
 .app-header {
   margin-bottom: 28px;
 }
 
+.brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand-logo {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), #ec4899);
+  box-shadow: 0 6px 20px var(--accent-glow);
+}
+
 .app-title {
-  font-size: 2.2rem;
+  font-size: 2rem;
   font-weight: 800;
   letter-spacing: -0.03em;
-  margin-bottom: 16px;
-  background: linear-gradient(90deg, #a78bfa, #f472b6);
+  line-height: 1.1;
+  background: linear-gradient(90deg, var(--accent), #ec4899);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
+.app-subtitle {
+  margin-top: 2px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.theme-toggle {
+  width: 44px;
+  height: 44px;
+  font-size: 1.2rem;
+  cursor: pointer;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.theme-toggle:hover {
+  background: var(--surface-hover);
+  transform: rotate(15deg);
+}
+
+/* ---------- 4. Form and toolbar ---------- */
 .task-form {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
   padding: 14px;
-  background: var(--bg-column);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   backdrop-filter: blur(8px);
 }
 
-/* shared look for every input, dropdown and button in the header */
 .task-input,
 .task-priority,
+.task-due-input,
 .add-button,
 .search-input,
 .filter-priority,
+.sort-select,
 .tool-button {
   font-family: inherit;
   font-size: 0.95rem;
   padding: 11px 14px;
-  border-radius: 10px;
+  color: var(--text);
   border: 1px solid var(--border);
-  color: var(--text-main);
+  border-radius: 10px;
   transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s, background 0.2s, color 0.2s;
 }
 
 .task-input,
 .task-priority,
+.task-due-input,
 .search-input,
-.filter-priority {
-  background: var(--bg-input);
+.filter-priority,
+.sort-select {
+  background: var(--input);
 }
 
 .task-input {
-  flex: 1;
-  min-width: 200px;
+  flex: 1 1 220px;
+}
+
+.task-priority,
+.filter-priority,
+.sort-select {
+  cursor: pointer;
 }
 
 .task-input::placeholder,
 .search-input::placeholder {
-  color: var(--text-muted);
-}
-
-.task-priority,
-.filter-priority {
-  cursor: pointer;
+  color: var(--muted);
 }
 
 .task-input:focus,
 .task-priority:focus,
+.task-due-input:focus,
 .search-input:focus,
-.filter-priority:focus {
+.filter-priority:focus,
+.sort-select:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.25);
+  box-shadow: 0 0 0 4px var(--accent-glow);
 }
 
 .task-input.input-error {
   border-color: var(--priority-high);
-  box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.25);
+  box-shadow: 0 0 0 4px var(--priority-high-bg);
 }
 
 .add-button {
-  background: linear-gradient(135deg, var(--accent), var(--accent-dark));
-  color: white;
-  border: none;
-  font-weight: 600;
+  color: #fff;
+  font-weight: 700;
   cursor: pointer;
+  border: none;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: 0 4px 16px var(--accent-glow);
 }
 
@@ -157,7 +262,6 @@ body {
   transform: translateY(0);
 }
 
-/* ---------- 3b. Toolbar: search, filter, import, clear ---------- */
 .toolbar {
   display: flex;
   gap: 10px;
@@ -166,18 +270,17 @@ body {
 }
 
 .search-input {
-  flex: 1;
-  min-width: 200px;
+  flex: 1 1 240px;
 }
 
 .tool-button {
-  background: rgba(255, 255, 255, 0.05);
   font-weight: 600;
   cursor: pointer;
+  background: var(--surface);
 }
 
 .tool-button:hover:not(:disabled) {
-  background: rgba(139, 92, 246, 0.25);
+  background: var(--surface-hover);
   border-color: var(--accent);
   transform: translateY(-1px);
 }
@@ -193,18 +296,27 @@ body {
   cursor: not-allowed;
 }
 
-.tool-button:focus-visible {
+.tool-button:focus-visible,
+.icon-button:focus-visible,
+.add-button:focus-visible,
+.theme-toggle:focus-visible,
+.retry-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* ---------- 3c. Status message (loading / success / error) ---------- */
+.data-tools .tool-button {
+  font-size: 0.85rem;
+  padding: 8px 12px;
+}
+
+/* ---------- 5. Status message ---------- */
 .status-message {
   margin-top: 12px;
   padding: 10px 14px;
-  border-radius: 10px;
   font-size: 0.9rem;
   border: 1px solid var(--border);
+  border-radius: 10px;
 }
 
 .status-message:empty {
@@ -212,24 +324,45 @@ body {
 }
 
 .status-message.info {
-  color: var(--text-main);
-  background: rgba(139, 92, 246, 0.15);
-  border-color: rgba(139, 92, 246, 0.4);
+  background: var(--surface-hover);
+  border-color: var(--accent);
 }
 
 .status-message.success {
   color: var(--priority-low);
   background: var(--priority-low-bg);
-  border-color: rgba(52, 211, 153, 0.4);
+  border-color: var(--priority-low);
 }
 
 .status-message.error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   color: var(--priority-high);
   background: var(--priority-high-bg);
-  border-color: rgba(248, 113, 113, 0.4);
+  border-color: var(--priority-high);
 }
 
-/* ---------- 4. The board ---------- */
+.retry-button {
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--priority-high);
+  background: transparent;
+  border: 1px solid var(--priority-high);
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.retry-button:hover {
+  background: var(--priority-high-bg);
+}
+
+/* ---------- 6. Board and columns ---------- */
 .board {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -238,124 +371,127 @@ body {
 }
 
 .column {
-  background: var(--bg-column);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--border);
-  border-top: 4px solid var(--accent);
-  border-radius: var(--radius);
+  --col: var(--accent);
+  min-height: 340px;
   padding: 16px;
-  min-height: 320px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--col);
+  border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(8px);
 }
 
-#todo        { border-top-color: var(--col-todo); }
-#in-progress { border-top-color: var(--col-progress); }
-#done        { border-top-color: var(--col-done); }
+#todo        { --col: var(--col-todo); }
+#in-progress { --col: var(--col-progress); }
+#done        { --col: var(--col-done); }
 
 .column-title {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-bottom: 16px;
   font-size: 0.85rem;
   font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--text-muted);
-  margin-bottom: 16px;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .task-count {
-  font-weight: 600;
-  color: var(--text-main);
-  background: rgba(255, 255, 255, 0.08);
   padding: 2px 8px;
-  border-radius: 999px;
+  font-weight: 700;
   letter-spacing: 0;
+  color: var(--text);
+  background: rgba(127, 127, 127, 0.18);
+  border-radius: 999px;
 }
 
 .task-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-height: 60px;
+  min-height: 80px;
 }
 
 .empty-message {
+  padding: 22px 10px;
   font-size: 0.85rem;
-  color: var(--text-muted);
   text-align: center;
-  padding: 18px 8px;
-  border: 1px dashed var(--border);
-  border-radius: 10px;
+  color: var(--muted);
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
 }
 
-/* ---------- 5. The task card ---------- */
+/* ---------- 7. Task card ---------- */
 .task-card {
-  background: var(--bg-card);
+  padding: 14px 16px;
+  background: var(--card);
   border: 1px solid var(--border);
   border-left: 4px solid var(--border);
   border-radius: 12px;
-  padding: 14px 16px;
   box-shadow: var(--shadow-sm);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .task-card:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-md);
-  border-color: rgba(255, 255, 255, 0.18);
 }
 
-.task-card:has(.priority-low),
-.task-card:has(.priority-low):hover    { border-left-color: var(--priority-low); }
-.task-card:has(.priority-medium),
-.task-card:has(.priority-medium):hover { border-left-color: var(--priority-medium); }
-.task-card:has(.priority-high),
-.task-card:has(.priority-high):hover   { border-left-color: var(--priority-high); }
+.card--low    { border-left-color: var(--priority-low); }
+.card--medium { border-left-color: var(--priority-medium); }
+.card--high   { border-left-color: var(--priority-high); }
 
 .task-title {
+  margin-bottom: 10px;
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.35;
-  margin-bottom: 10px;
   word-break: break-word;
   cursor: text;
 }
 
+/* highlighted search match */
+.task-title mark {
+  padding: 0 2px;
+  color: inherit;
+  background: var(--mark-bg);
+  border-radius: 4px;
+}
+
 .task-edit-input {
   width: 100%;
+  margin-bottom: 10px;
+  padding: 6px 8px;
   font-family: inherit;
   font-size: 1rem;
   font-weight: 600;
-  padding: 6px 8px;
-  margin-bottom: 10px;
-  color: var(--text-main);
-  background: var(--bg-input);
+  color: var(--text);
+  background: var(--input);
   border: 1px solid var(--accent);
   border-radius: 8px;
   outline: none;
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.25);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
-.task-due {
-  margin-top: 10px;
-  font-size: 0.82rem;
-  color: var(--text-muted);
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
-.task-due::before {
-  content: "📅 ";
-}
-
-/* ---------- 6. Priority labels ---------- */
-.priority {
+/* ---------- 8. Chips ---------- */
+.priority,
+.due-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
-  border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 700;
+  border-radius: 999px;
 }
 
 .priority::before {
@@ -371,7 +507,17 @@ body {
 .priority-medium { color: var(--priority-medium); background: var(--priority-medium-bg); }
 .priority-high   { color: var(--priority-high);   background: var(--priority-high-bg); }
 
-/* ---------- 7. Card buttons (move + delete) ---------- */
+.due-chip {
+  font-weight: 600;
+  color: var(--muted);
+  background: rgba(127, 127, 127, 0.16);
+}
+
+.due-chip::before {
+  content: "📅";
+}
+
+/* ---------- 9. Card buttons ---------- */
 .task-actions {
   display: flex;
   align-items: center;
@@ -388,22 +534,22 @@ body {
 }
 
 .icon-button {
+  min-width: 36px;
+  padding: 7px 10px;
   font-family: inherit;
   font-size: 0.95rem;
   line-height: 1;
-  min-width: 34px;
-  padding: 7px 10px;
-  color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  color: var(--muted);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
-  cursor: pointer;
   transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s;
 }
 
 .icon-button:hover {
-  color: var(--text-main);
-  background: rgba(139, 92, 246, 0.25);
+  color: var(--text);
+  background: var(--surface-hover);
   border-color: var(--accent);
   transform: translateY(-1px);
 }
@@ -414,12 +560,31 @@ body {
   border-color: var(--priority-high);
 }
 
-.icon-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* ---------- 10. Footer ---------- */
+.app-footer {
+  margin-top: 36px;
+  font-size: 0.82rem;
+  text-align: center;
+  color: var(--muted);
 }
 
-/* ---------- 8. Small screens ---------- */
+.app-footer p + p {
+  margin-top: 6px;
+}
+
+kbd {
+  padding: 1px 7px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+}
+
+/* ---------- 11. Small screens (kept from Week 1) ---------- */
 @media (max-width: 700px) {
   body {
     padding: 20px 14px;
@@ -429,7 +594,20 @@ body {
     grid-template-columns: 1fr;
   }
 
+  .column {
+    min-height: 0;
+  }
+
   .app-title {
-    font-size: 1.8rem;
+    font-size: 1.6rem;
+  }
+
+  .task-form > *,
+  .toolbar > * {
+    flex: 1 1 100%;
+  }
+
+  .data-tools .tool-button {
+    flex: 1 1 calc(50% - 5px);
   }
 }

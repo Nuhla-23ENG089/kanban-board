@@ -1,60 +1,107 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="A Kanban board to add, move, search and delete tasks across To Do, In Progress and Done columns. Tasks are saved in your browser. Built with HTML, CSS and vanilla JavaScript.">
-  <title>Kanban Board</title>
+  <meta name="description" content="TaskFlow is a Kanban board that saves your tasks, imports samples from an API, and lets you search, filter and sort. Built with HTML, CSS and vanilla JavaScript.">
+  <title>TaskFlow · Kanban Board</title>
   <link rel="stylesheet" href="style.css">
+  <script>
+    /* Apply the saved theme before the page paints, so it doesn't flash */
+    (function () {
+      try {
+        var theme = localStorage.getItem('taskflow-theme');
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.setAttribute('data-theme', theme);
+        }
+      } catch (error) {}
+    })();
+  </script>
 </head>
 <body>
 
   <header class="app-header">
-    <h1 class="app-title">My Kanban Board</h1>
+
+    <div class="brand-row">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="5" height="16" rx="1.5"/>
+            <rect x="10" y="4" width="5" height="10" rx="1.5"/>
+            <rect x="17" y="4" width="4" height="6" rx="1.5"/>
+          </svg>
+        </span>
+        <div>
+          <h1 class="app-title">TaskFlow</h1>
+          <p class="app-subtitle">Collaborative sprint &amp; Kanban workspace</p>
+        </div>
+      </div>
+
+      <button type="button" class="theme-toggle" aria-label="Switch to light theme" title="Toggle theme">
+        <span class="theme-icon" aria-hidden="true">☀️</span>
+      </button>
+    </div>
 
     <form class="task-form">
-      <input type="text" class="task-input" placeholder="New task title" maxlength="80" autocomplete="off" aria-label="New task title">
+      <input type="text" class="task-input" placeholder="Add a new task..." maxlength="80" autocomplete="off" aria-label="New task title">
       <select class="task-priority" aria-label="Task priority">
         <option value="low">Low</option>
-        <option value="medium">Medium</option>
+        <option value="medium" selected>Medium</option>
         <option value="high">High</option>
       </select>
+      <input type="date" class="task-due-input" aria-label="Due date (optional)">
       <button type="submit" class="add-button">Add task</button>
     </form>
 
     <div class="toolbar">
-      <input type="search" class="search-input" placeholder="Search tasks..." autocomplete="off" aria-label="Search tasks by title">
+      <input type="search" class="search-input" placeholder="Search tasks...  ( press / )" autocomplete="off" aria-label="Search tasks by title">
       <select class="filter-priority" aria-label="Filter tasks by priority">
         <option value="all">All priorities</option>
         <option value="low">Low only</option>
         <option value="medium">Medium only</option>
         <option value="high">High only</option>
       </select>
-      <button type="button" class="tool-button import-button">Import sample tasks</button>
-      <button type="button" class="tool-button danger clear-button">Clear board</button>
+      <select class="sort-select" aria-label="Sort tasks">
+        <option value="manual">Sort: Newest last</option>
+        <option value="priority">Sort: Priority</option>
+        <option value="due">Sort: Due date</option>
+      </select>
     </div>
 
-    <p class="status-message" aria-live="polite"></p>
+    <div class="toolbar data-tools">
+      <button type="button" class="tool-button import-button">✨ Import sample tasks</button>
+      <button type="button" class="tool-button export-button">⬇ Export backup</button>
+      <button type="button" class="tool-button restore-button">⬆ Restore backup</button>
+      <button type="button" class="tool-button danger clear-button">🗑 Clear board</button>
+      <input type="file" class="restore-input" accept=".json,application/json" hidden>
+    </div>
+
+    <div class="status-message" aria-live="polite"></div>
   </header>
 
   <main class="board">
 
-    <section class="column" id="todo" data-status="todo">
-      <h2 class="column-title">To Do <span class="task-count">(0)</span></h2>
+    <section class="column" id="todo" data-status="todo" data-empty="Nothing planned yet. Add a task above.">
+      <h2 class="column-title"><span aria-hidden="true">📝</span> To Do <span class="task-count">(0)</span></h2>
       <div class="task-list"></div>
     </section>
 
-    <section class="column" id="in-progress" data-status="doing">
-      <h2 class="column-title">In Progress <span class="task-count">(0)</span></h2>
+    <section class="column" id="in-progress" data-status="doing" data-empty="Move a task here when you start it.">
+      <h2 class="column-title"><span aria-hidden="true">🚧</span> In Progress <span class="task-count">(0)</span></h2>
       <div class="task-list"></div>
     </section>
 
-    <section class="column" id="done" data-status="done">
-      <h2 class="column-title">Done <span class="task-count">(0)</span></h2>
+    <section class="column" id="done" data-status="done" data-empty="Finished tasks land here.">
+      <h2 class="column-title"><span aria-hidden="true">✅</span> Done <span class="task-count">(0)</span></h2>
       <div class="task-list"></div>
     </section>
 
   </main>
+
+  <footer class="app-footer">
+    <p>Shortcuts: <kbd>/</kbd> search · <kbd>N</kbd> new task · <kbd>Esc</kbd> clear search · double-click a title to edit</p>
+    <p>Built with HTML, CSS and vanilla JavaScript by Nuhla</p>
+  </footer>
 
   <script src="script.js"></script>
 </body>

@@ -1,6 +1,6 @@
 # Kanban Board
 
-An interactive Kanban board built with HTML, CSS and vanilla JavaScript. Add tasks, move them between **To Do**, **In Progress** and **Done**, and delete them. The page is redrawn from a single `tasks` array.
+An interactive Kanban board built with HTML, CSS and vanilla JavaScript. Add tasks, move them between **To Do**, **In Progress** and **Done**, search them, and import sample tasks from a public API. Tasks are saved in your browser.
 
 **🔗 Live demo:** https://nuhla-23eng089.github.io/kanban-board/
 
@@ -19,15 +19,20 @@ An interactive Kanban board built with HTML, CSS and vanilla JavaScript. Add tas
 - Move tasks left and right across three columns
 - Delete tasks with a confirmation prompt
 - Double-click a task title to edit it
-- Column counts always match the data
+- **Tasks are saved with `localStorage`** and survive a page refresh
+- **Import sample tasks** from the JSONPlaceholder API, with loading and error messages
+- **Live search** by title and a **priority filter**
+- **Clear board** button
 - Dark theme, responsive layout (columns stack under 700px)
 
 ## How It Works
 
 - **Single source of truth:** all tasks live in a `tasks` array in `script.js`.
-- **`render()`** rebuilds every column from that array. The page is never edited directly.
-- **Event delegation:** one click listener on the board handles every move and delete button, including buttons on cards created later.
-- **CSS variables** control the colours, so the theme can be changed in one place.
+- **Change, save, render:** every action updates the array, calls `saveTasks()`, then `render()` redraws the board.
+- **Persistence:** `JSON.stringify` saves the array and `JSON.parse` loads it, with a safe fallback to an empty board.
+- **API import:** `fetch` with `async`/`await` and `try`/`catch`/`finally`, including a check for failed HTTP responses.
+- **Search and filter** change only what is drawn, never the saved data.
+- **Event delegation:** one click listener on the board handles every card button.
 
 ## How to Run
 
@@ -48,13 +53,9 @@ kanban-board/
 └── README.md
 ```
 
-## Known Limitations
-
-- Tasks are kept in memory, so they reset when the page is refreshed.
-
 ## Built With
 
-HTML5 · CSS3 (Grid, Flexbox, variables) · JavaScript (ES6)
+HTML5 · CSS3 (Grid, Flexbox, variables) · JavaScript (ES6, Fetch API, Web Storage API)
 
 ## Author
 

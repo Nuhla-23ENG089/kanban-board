@@ -678,7 +678,7 @@ function render() {
   renderBalance(counts);
   renderChips(counts);
 
-  document.title = (counts.open > 0 ? '(' + counts.open + ') ' : '') + 'TaskFlow';
+  document.title = 'TaskFlow';
   undoButton.disabled = history.length === 0;
   redoButton.disabled = future.length === 0;
 }

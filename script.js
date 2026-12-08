@@ -4,9 +4,12 @@
 
 const STATUSES = ['todo', 'doing', 'done'];
 const PRIORITIES = ['low', 'medium', 'high'];
+const STATUS_LABELS = { todo: 'To do', doing: 'In progress', done: 'Done' };
 const PRIORITY_LABELS = { low: 'Low', medium: 'Medium', high: 'High' };
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
 const SORT_MODES = ['manual', 'priority', 'due'];
+const QUICK_FILTERS = ['all', 'soon', 'overdue'];
+const TONE_LABELS = { idle: 'No data yet', good: 'On track', watch: 'Watch this', alert: 'Needs action' };
 
 const STORAGE_KEY = 'kanban-tasks';
 const SETTINGS_KEY = 'taskflow-settings';
@@ -16,17 +19,35 @@ const IMPORT_URL = 'https://jsonplaceholder.typicode.com/todos?_limit=5';
 const IMPORT_TIMEOUT_MS = 8000;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+const DEFAULT_WIP_LIMIT = 3;   // how many tasks may be in progress at once
+const HISTORY_LIMIT = 30;      // how many undo steps to keep
+const SOON_DAYS = 3;           // "due soon" means within this many days
+
 // The API has no priority or due date, so samples get varied ones
 const SAMPLE_PRIORITIES = ['high', 'medium', 'low', 'medium', 'high'];
-const SAMPLE_DUE_OFFSETS = [1, 2, 4, 6, 9];   // days from today
+const SAMPLE_DUE_OFFSETS = [-2, 0, 2, 4, 7];   // days from today
+
+// Small icons for card buttons (fixed strings, never user text)
+const ICON_PATHS = {
+  left: '<path d="M15 5l-7 7 7 7"/>',
+  right: '<path d="M9 5l7 7-7 7"/>',
+  edit: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 00-3-3L5 17v3z"/><path d="M14.5 7.5l3 3"/>',
+  trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>'
+};
 
 let tasks = loadTasks();
+let history = [];             // snapshots for undo
+let future = [];              // snapshots for redo
 
-let editingId = null;         // task whose title is being edited (null = none)
+let editingId = null;         // task whose title is being edited
+let draggedId = null;         // task currently being dragged
 let searchTerm = '';          // lowercase search text
 let priorityFilter = 'all';   // 'all' | 'low' | 'medium' | 'high'
+let quickFilter = 'all';      // 'all' | 'soon' | 'overdue'
 let sortMode = 'manual';      // 'manual' | 'priority' | 'due'
+let wipLimit = DEFAULT_WIP_LIMIT;
 let statusTimer = null;
+let firstBalanceRender = true;
 
 /* ==========================================================
    2. DOM ELEMENTS
@@ -39,14 +60,30 @@ const dueInput = document.querySelector('.task-due-input');
 const searchInput = document.querySelector('.search-input');
 const filterSelect = document.querySelector('.filter-priority');
 const sortSelect = document.querySelector('.sort-select');
+const chipsBox = document.querySelector('.chips');
 const importButton = document.querySelector('.import-button');
 const exportButton = document.querySelector('.export-button');
 const restoreButton = document.querySelector('.restore-button');
 const restoreInput = document.querySelector('.restore-input');
+const clearDoneButton = document.querySelector('.clear-done-button');
 const clearButton = document.querySelector('.clear-button');
 const statusEl = document.querySelector('.status-message');
+const announcer = document.getElementById('announcer');
 const themeToggle = document.querySelector('.theme-toggle');
+const undoButton = document.querySelector('.undo-button');
+const redoButton = document.querySelector('.redo-button');
 const board = document.querySelector('.board');
+
+const doingLane = document.querySelector('.lane[data-status="doing"]');
+const laneWarning = doingLane.querySelector('.lane-warning');
+const wipInput = document.querySelector('.wip-input');
+
+const balanceEl = document.getElementById('balance');
+const balancePill = document.getElementById('balance-pill');
+const balanceHeadline = document.getElementById('balance-headline');
+const balanceDetail = document.getElementById('balance-detail');
+const ruler = document.getElementById('ruler');
+const legendPercent = document.getElementById('legend-percent');
 
 /* ==========================================================
    3. DATE HELPERS (dates are stored as "YYYY-MM-DD" text)
@@ -67,14 +104,56 @@ function parseISODate(iso) {
   return new Date(parts[0], parts[1] - 1, parts[2]);
 }
 
-function formatDue(due) {
-  if (!due) return '';
-  if (!ISO_DATE.test(due)) return due;   // older tasks may hold plain text like "5 Dec"
-  return parseISODate(due).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+function startOfToday() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function daysUntil(iso) {
+  return Math.round((parseISODate(iso) - startOfToday()) / 86400000);
+}
+
+function formatDate(iso) {
+  return parseISODate(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function hasDate(task) {
+  return ISO_DATE.test(task.due || '');
+}
+
+function isOverdue(task) {
+  return hasDate(task) && task.status !== 'done' && daysUntil(task.due) < 0;
+}
+
+function isDueSoon(task) {
+  if (!hasDate(task) || task.status === 'done') return false;
+  const days = daysUntil(task.due);
+  return days >= 0 && days <= SOON_DAYS;
 }
 
 function dueSortValue(task) {
-  return ISO_DATE.test(task.due || '') ? parseISODate(task.due).getTime() : Infinity;
+  return hasDate(task) ? parseISODate(task.due).getTime() : Infinity;
+}
+
+// Turns a due date into chip text and a state used for colour
+function getDueInfo(task) {
+  if (!task.due) return null;
+  if (!hasDate(task)) return { text: task.due, state: 'normal' };   // older text like "5 Dec"
+
+  const label = formatDate(task.due);
+  const days = daysUntil(task.due);
+
+  if (task.status === 'done') return { text: 'Due ' + label, state: 'done' };
+
+  if (days < 0) {
+    const late = Math.abs(days);
+    return { text: late + (late === 1 ? ' day' : ' days') + ' overdue', state: 'overdue' };
+  }
+  if (days === 0) return { text: 'Due today', state: 'soon' };
+  if (days === 1) return { text: 'Due tomorrow', state: 'soon' };
+  if (days <= SOON_DAYS) return { text: 'Due in ' + days + ' days', state: 'soon' };
+
+  return { text: 'Due ' + label, state: 'normal' };
 }
 
 /* ==========================================================
@@ -105,12 +184,12 @@ function sanitizeTask(task) {
     clean.due = task.due.trim().slice(0, 30);
   }
   if (typeof task.source === 'string') {
-    clean.source = task.source.slice(0, 40);   // remembers which API item a task came from
+    clean.source = task.source.slice(0, 40);
   }
   return clean;
 }
 
-// Used for localStorage AND for restored backup files. Skips bad or duplicate items.
+// Used for localStorage, undo history AND restored backup files
 function normalizeList(list) {
   if (!Array.isArray(list)) return [];
 
@@ -129,57 +208,101 @@ function normalizeList(list) {
 // Never throws: any problem returns an empty board
 function loadTasks() {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);   // string or null
-    if (saved === null) return [];                     // first visit
-    return normalizeList(JSON.parse(saved));           // JSON.parse throws on broken text
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === null) return [];
+    return normalizeList(JSON.parse(saved));
   } catch (error) {
     console.error('Could not load saved tasks:', error);
     return [];
   }
 }
 
-// Call this after EVERY change to the data
 function saveTasks() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
   } catch (error) {
     console.error('Could not save tasks:', error);
-    showStatus('Your changes could not be saved in this browser.', 'error');
+    showStatus('Your changes could not be saved. Your browser storage may be full or blocked.', 'error');
   }
 }
 
-// Remember the search, filter and sort between visits
 function saveSettings() {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-      search: searchTerm,
       priority: priorityFilter,
-      sort: sortMode
+      quick: quickFilter,
+      sort: sortMode,
+      wip: wipLimit
     }));
   } catch (error) {
-    /* not important: settings just won't be remembered */
+    /* settings just won't be remembered */
   }
 }
 
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY));
-    if (!saved || typeof saved !== 'object') return;
-
-    if (typeof saved.search === 'string') searchTerm = saved.search.toLowerCase();
-    if (saved.priority === 'all' || PRIORITIES.includes(saved.priority)) priorityFilter = saved.priority;
-    if (SORT_MODES.includes(saved.sort)) sortMode = saved.sort;
+    if (saved && typeof saved === 'object') {
+      if (saved.priority === 'all' || PRIORITIES.includes(saved.priority)) priorityFilter = saved.priority;
+      if (QUICK_FILTERS.includes(saved.quick)) quickFilter = saved.quick;
+      if (SORT_MODES.includes(saved.sort)) sortMode = saved.sort;
+      if (Number.isInteger(saved.wip) && saved.wip >= 1 && saved.wip <= 20) wipLimit = saved.wip;
+    }
   } catch (error) {
     /* ignore broken settings and use the defaults */
   }
 
-  searchInput.value = searchTerm;
   filterSelect.value = priorityFilter;
   sortSelect.value = sortMode;
+  wipInput.value = wipLimit;
+}
+
+function nextId() {
+  const highest = tasks.reduce(function (max, task) { return Math.max(max, task.id); }, 0);
+  return Math.max(Date.now(), highest + 1);
 }
 
 /* ==========================================================
-   5. STATUS MESSAGES (loading, success, error, retry)
+   5. UNDO AND REDO
+   ========================================================== */
+
+// Call checkpoint() right BEFORE changing the data
+function checkpoint() {
+  recordHistory(JSON.stringify(tasks));
+}
+
+function recordHistory(snapshot) {
+  history.push(snapshot);
+  if (history.length > HISTORY_LIMIT) history.shift();
+  future = [];
+}
+
+function undo() {
+  if (history.length === 0) return;
+
+  future.push(JSON.stringify(tasks));
+  tasks = normalizeList(JSON.parse(history.pop()));
+  editingId = null;
+
+  saveTasks();
+  render();
+  announce('Undid the last change.');
+}
+
+function redo() {
+  if (future.length === 0) return;
+
+  history.push(JSON.stringify(tasks));
+  tasks = normalizeList(JSON.parse(future.pop()));
+  editingId = null;
+
+  saveTasks();
+  render();
+  announce('Redid the change.');
+}
+
+/* ==========================================================
+   6. MESSAGES: visible status line + screen reader announcer
    ========================================================== */
 
 function showStatus(message, type, options) {
@@ -193,17 +316,21 @@ function showStatus(message, type, options) {
   text.textContent = message;
   statusEl.appendChild(text);
 
-  if (options.retry) {
-    const retryButton = document.createElement('button');
-    retryButton.type = 'button';
-    retryButton.className = 'retry-button';
-    retryButton.textContent = 'Try again';
-    retryButton.addEventListener('click', options.retry);
-    statusEl.appendChild(retryButton);
+  if (options.action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'status-action';
+    button.textContent = options.action.label;
+    button.addEventListener('click', function () {
+      clearStatus();
+      options.action.handler();
+    });
+    statusEl.appendChild(button);
   }
 
-  if (type === 'success') {
-    statusTimer = setTimeout(clearStatus, 4000);   // success fades away, errors stay
+  const duration = options.duration !== undefined ? options.duration : (type === 'success' ? 4000 : 0);
+  if (duration > 0) {
+    statusTimer = setTimeout(clearStatus, duration);
   }
 }
 
@@ -213,39 +340,57 @@ function clearStatus() {
   statusEl.className = 'status-message';
 }
 
+function announce(message) {
+  announcer.textContent = '';
+  setTimeout(function () { announcer.textContent = message; }, 30);   // re-announces repeated text
+}
+
 /* ==========================================================
-   6. THEME (dark / light)
+   7. THEME (light / dark)
    ========================================================== */
 
-function applyTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
-  themeToggle.querySelector('.theme-icon').textContent = theme === 'dark' ? '☀️' : '🌙';
-  themeToggle.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+function syncThemeButton() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  themeToggle.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+}
+
+function toggleTheme() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const next = dark ? 'light' : 'dark';
+
+  document.documentElement.setAttribute('data-theme', next);
+  syncThemeButton();
 
   try {
-    localStorage.setItem(THEME_KEY, theme);
+    localStorage.setItem(THEME_KEY, next);
   } catch (error) {
     /* the theme just won't be remembered */
   }
 }
 
 /* ==========================================================
-   7. FILTERS AND SORT (these change what is DRAWN, never the data)
+   8. FILTERS AND SORT (these change what is DRAWN, never the data)
    ========================================================== */
 
 function matchesFilters(task) {
   const matchesSearch = task.title.toLowerCase().includes(searchTerm);
   const matchesPriority = priorityFilter === 'all' || task.priority === priorityFilter;
-  return matchesSearch && matchesPriority;
+
+  let matchesQuick = true;
+  if (quickFilter === 'soon') matchesQuick = isDueSoon(task);
+  if (quickFilter === 'overdue') matchesQuick = isOverdue(task);
+
+  return matchesSearch && matchesPriority && matchesQuick;
 }
 
 function isFiltering() {
-  return searchTerm !== '' || priorityFilter !== 'all';
+  return searchTerm !== '' || priorityFilter !== 'all' || quickFilter !== 'all';
 }
 
 function resetFilters() {
   searchTerm = '';
   priorityFilter = 'all';
+  quickFilter = 'all';
   searchInput.value = '';
   filterSelect.value = 'all';
   saveSettings();
@@ -269,8 +414,7 @@ function sortTasks(list) {
   return list;   // manual: keep the order of the tasks array
 }
 
-// Builds a title with the matching part wrapped in <mark>.
-// Uses text nodes, never innerHTML, so a title can't inject HTML.
+// Wraps the matching part of a title in <mark>, using text nodes (never innerHTML)
 function highlightText(element, text) {
   const start = searchTerm === '' ? -1 : text.toLowerCase().indexOf(searchTerm);
 
@@ -287,14 +431,113 @@ function highlightText(element, text) {
 }
 
 /* ==========================================================
-   8. RENDER: rebuild the board from the data
+   9. BALANCE CHECK: how evenly is the work spread?
    ========================================================== */
 
-function createButton(text, action, task, label, extraClass) {
+function getCounts() {
+  const counts = { total: tasks.length, todo: 0, doing: 0, done: 0, open: 0, overdue: 0, soon: 0, highOpen: 0 };
+
+  tasks.forEach(function (task) {
+    counts[task.status] += 1;
+
+    if (task.status !== 'done') {
+      counts.open += 1;
+      if (task.priority === 'high') counts.highOpen += 1;
+      if (isOverdue(task)) counts.overdue += 1;
+      else if (isDueSoon(task)) counts.soon += 1;
+    }
+  });
+
+  return counts;
+}
+
+// Rules run from most urgent to least urgent; the first match wins
+function getBalance(c) {
+  if (c.total === 0) {
+    return { tone: 'idle', headline: 'Nothing to balance yet.', detail: 'Add a task or import samples to see how your work is spread out.' };
+  }
+  if (c.done === c.total) {
+    return { tone: 'good', headline: 'Everything is done.', detail: 'Clear the finished tasks or add what comes next.' };
+  }
+  if (c.overdue > 0) {
+    return {
+      tone: 'alert',
+      headline: c.overdue === 1 ? '1 task is overdue.' : c.overdue + ' tasks are overdue.',
+      detail: 'Finish these before you start anything new.'
+    };
+  }
+  if (c.doing > wipLimit) {
+    return {
+      tone: 'alert',
+      headline: 'Too much is in progress.',
+      detail: c.doing + ' tasks are in progress and your limit is ' + wipLimit + '. Finish one before you start another.'
+    };
+  }
+  if (c.doing === 0) {
+    return { tone: 'watch', headline: 'Nothing is in progress.', detail: 'Pick one task from To do and start it.' };
+  }
+  if (c.open >= 3 && c.highOpen / c.open >= 0.6) {
+    return {
+      tone: 'watch',
+      headline: 'Most open tasks are high priority.',
+      detail: 'When everything is urgent, nothing is. Lower the priority of what can wait.'
+    };
+  }
+  return {
+    tone: 'good',
+    headline: 'Your work is balanced.',
+    detail: c.doing + ' in progress (limit ' + wipLimit + '), ' + c.todo + ' waiting, ' + c.done + ' done.'
+  };
+}
+
+function renderBalance(counts) {
+  const balance = getBalance(counts);
+  const percent = counts.total === 0 ? 0 : Math.round((counts.done / counts.total) * 100);
+
+  balanceEl.dataset.tone = balance.tone;
+  balancePill.textContent = TONE_LABELS[balance.tone];
+  balanceHeadline.textContent = balance.headline;
+  balanceDetail.textContent = balance.detail;
+
+  // The ruler: each segment grows in proportion to its tasks
+  ruler.classList.toggle('is-empty', counts.total === 0);
+  ruler.querySelectorAll('.ruler-seg').forEach(function (segment) {
+    const count = counts[segment.dataset.status];
+    segment.style.flexGrow = String(count);
+    segment.textContent = count > 0 ? count : '';
+    segment.hidden = count === 0;
+  });
+
+  document.getElementById('legend-todo').textContent = counts.todo;
+  document.getElementById('legend-doing').textContent = counts.doing;
+  document.getElementById('legend-done').textContent = counts.done;
+  legendPercent.textContent = percent + '%';
+
+  ruler.setAttribute('aria-label', counts.total === 0
+    ? 'No tasks yet'
+    : counts.todo + ' to do, ' + counts.doing + ' in progress, ' + counts.done + ' done. ' + percent + ' percent complete.');
+
+  // One-time reveal when the page first loads
+  if (firstBalanceRender) {
+    firstBalanceRender = false;
+    ruler.classList.add('reveal');
+    setTimeout(function () { ruler.classList.remove('reveal'); }, 1000);
+  }
+}
+
+/* ==========================================================
+   10. RENDER: rebuild the board from the data
+   ========================================================== */
+
+function iconMarkup(name) {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICON_PATHS[name] + '</svg>';
+}
+
+function createIconButton(icon, action, task, label, extraClass) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'icon-button' + (extraClass ? ' ' + extraClass : '');
-  button.textContent = text;
+  button.innerHTML = iconMarkup(icon);   // fixed icon markup, no user text
   button.dataset.action = action;
   button.dataset.id = task.id;
   button.title = label;
@@ -304,12 +547,18 @@ function createButton(text, action, task, label, extraClass) {
 
 function createCard(task) {
   const index = STATUSES.indexOf(task.status);
+  const due = getDueInfo(task);
+  const isEditing = task.id === editingId;
 
   const card = document.createElement('article');
   card.className = 'task-card card--' + task.priority;
   card.dataset.id = task.id;
+  card.tabIndex = 0;                 // lets keyboard users focus the card itself
+  card.draggable = !isEditing;       // makes the card draggable
+  if (due && due.state === 'overdue') card.classList.add('is-overdue');
 
-  if (task.id === editingId) {
+  // Title, or an edit box
+  if (isEditing) {
     const editInput = document.createElement('input');
     editInput.type = 'text';
     editInput.className = 'task-edit-input';
@@ -326,54 +575,61 @@ function createCard(task) {
     card.appendChild(title);
   }
 
+  // Priority chip (select it to change) and due chip
   const meta = document.createElement('div');
   meta.className = 'task-meta';
 
-  const priority = document.createElement('span');
-  priority.className = 'priority priority-' + task.priority;
+  const priority = document.createElement('button');
+  priority.type = 'button';
+  priority.className = 'priority-chip priority-' + task.priority;
   priority.textContent = PRIORITY_LABELS[task.priority];
+  priority.dataset.action = 'priority';
+  priority.dataset.id = task.id;
+  priority.title = 'Change priority';
+  priority.setAttribute('aria-label', 'Priority ' + PRIORITY_LABELS[task.priority] + '. Select to change: ' + task.title);
   meta.appendChild(priority);
 
-  if (task.due) {
-    const due = document.createElement('span');
-    due.className = 'due-chip';
-    due.textContent = formatDue(task.due);
-    meta.appendChild(due);
+  if (due) {
+    const dueChip = document.createElement('span');
+    dueChip.className = 'due-chip due-' + due.state;
+    dueChip.textContent = due.text;
+    meta.appendChild(dueChip);
   }
   card.appendChild(meta);
 
+  // Buttons: the keyboard and touch alternative to dragging
   const actions = document.createElement('div');
   actions.className = 'task-actions';
 
   const moveButtons = document.createElement('div');
-  moveButtons.className = 'move-buttons';
+  moveButtons.className = 'button-group';
+  if (index > 0) moveButtons.appendChild(createIconButton('left', 'left', task, 'Move left'));
+  if (index < STATUSES.length - 1) moveButtons.appendChild(createIconButton('right', 'right', task, 'Move right'));
 
-  if (index > 0) {
-    moveButtons.appendChild(createButton('←', 'left', task, 'Move left'));
-  }
-  if (index < STATUSES.length - 1) {
-    moveButtons.appendChild(createButton('→', 'right', task, 'Move right'));
-  }
+  const editButtons = document.createElement('div');
+  editButtons.className = 'button-group';
+  editButtons.appendChild(createIconButton('edit', 'edit', task, 'Edit task'));
+  editButtons.appendChild(createIconButton('trash', 'delete', task, 'Delete task', 'delete'));
 
   actions.appendChild(moveButtons);
-  actions.appendChild(createButton('🗑', 'delete', task, 'Delete task', 'delete'));
+  actions.appendChild(editButtons);
   card.appendChild(actions);
 
   return card;
 }
 
-function createEmptyMessage(column) {
+function createEmptyMessage(lane) {
   const message = document.createElement('p');
   message.className = 'empty-message';
-  message.textContent = isFiltering() ? 'No matching tasks' : column.dataset.empty;
+  message.textContent = isFiltering() ? 'No matching tasks.' : lane.dataset.empty;
   return message;
 }
 
-function render() {
+function renderLanes(counts) {
   STATUSES.forEach(function (status) {
-    const column = document.querySelector('.column[data-status="' + status + '"]');
-    const list = column.querySelector('.task-list');
-    const count = column.querySelector('.task-count');
+    const lane = document.querySelector('.lane[data-status="' + status + '"]');
+    const list = lane.querySelector('.task-list');
+    const badge = lane.querySelector('.task-count');
 
     const visibleTasks = sortTasks(tasks.filter(function (task) {
       return task.status === status && matchesFilters(task);
@@ -382,24 +638,78 @@ function render() {
     list.innerHTML = '';
 
     if (visibleTasks.length === 0) {
-      list.appendChild(createEmptyMessage(column));
+      list.appendChild(createEmptyMessage(lane));
     }
 
     visibleTasks.forEach(function (task) {
       list.appendChild(createCard(task));
     });
 
-    count.textContent = '(' + visibleTasks.length + ')';   // always matches the visible cards
+    badge.textContent = visibleTasks.length;
+    badge.setAttribute('aria-label', visibleTasks.length + (visibleTasks.length === 1 ? ' task' : ' tasks'));
+  });
+
+  // Work limit warning on the In progress lane
+  const over = counts.doing - wipLimit;
+  doingLane.classList.toggle('is-over-limit', over > 0);
+  laneWarning.hidden = over <= 0;
+  if (over > 0) {
+    laneWarning.textContent = 'Over the limit by ' + over + '. Finish a task before you start another.';
+  }
+}
+
+function renderChips(counts) {
+  const values = { all: counts.total, soon: counts.soon, overdue: counts.overdue };
+
+  chipsBox.querySelectorAll('[data-quick]').forEach(function (chip) {
+    const key = chip.dataset.quick;
+    const active = key === quickFilter;
+
+    chip.classList.toggle('is-active', active);
+    chip.setAttribute('aria-pressed', String(active));
+    chip.querySelector('.chip-count').textContent = values[key];
   });
 }
 
+function render() {
+  const counts = getCounts();
+
+  renderLanes(counts);
+  renderBalance(counts);
+  renderChips(counts);
+
+  document.title = (counts.open > 0 ? '(' + counts.open + ') ' : '') + 'TaskFlow';
+  undoButton.disabled = history.length === 0;
+  redoButton.disabled = future.length === 0;
+}
+
+function focusCard(id) {
+  const card = board.querySelector('.task-card[data-id="' + id + '"]');
+  if (card) card.focus();
+}
+
+// render() rebuilds the buttons, so give keyboard focus back to the right place
+function restoreFocus(id, action) {
+  const card = board.querySelector('.task-card[data-id="' + id + '"]');
+  if (!card) return;
+
+  const button = card.querySelector('[data-action="' + action + '"]');
+  (button || card).focus();
+}
+
 /* ==========================================================
-   9. ACTIONS: change the data, save it, then render
+   11. ACTIONS: change the data, save it, then render
    ========================================================== */
 
+function countByStatus(status) {
+  return tasks.filter(function (task) { return task.status === status; }).length;
+}
+
 function addTask(title, priority, due) {
+  checkpoint();
+
   const task = {
-    id: Date.now(),
+    id: nextId(),
     title: title,
     priority: priority,
     status: 'todo'
@@ -407,9 +717,54 @@ function addTask(title, priority, due) {
   if (due) task.due = due;
 
   tasks.push(task);
-  resetFilters();   // so an active search can't hide the card you just added
+  resetFilters();   // so an active filter can't hide the card you just added
   saveTasks();
   render();
+  announce('Added "' + title + '" to To do.');
+}
+
+// One function for buttons, keyboard AND drag and drop.
+// beforeId = put the task above this task (null = end of the lane)
+function placeTask(id, newStatus, beforeId) {
+  const index = tasks.findIndex(function (t) { return t.id === id; });
+  if (index === -1 || !STATUSES.includes(newStatus)) return;
+
+  const snapshot = JSON.stringify(tasks);
+  const task = tasks[index];
+  const oldStatus = task.status;
+
+  if (sortMode === 'manual') {
+    tasks.splice(index, 1);
+    task.status = newStatus;
+
+    const beforeIndex = beforeId === null
+      ? -1
+      : tasks.findIndex(function (t) { return t.id === beforeId; });
+
+    if (beforeIndex === -1) {
+      tasks.push(task);
+    } else {
+      tasks.splice(beforeIndex, 0, task);
+    }
+  } else {
+    task.status = newStatus;   // sorted views decide the order themselves
+  }
+
+  if (JSON.stringify(tasks) === snapshot) return;   // nothing changed, so no history entry
+
+  recordHistory(snapshot);
+  saveTasks();
+  render();
+
+  if (oldStatus !== newStatus) {
+    announce('Moved "' + task.title + '" to ' + STATUS_LABELS[newStatus] + '.');
+
+    if (newStatus === 'doing' && countByStatus('doing') > wipLimit) {
+      showStatus('In progress is over its limit of ' + wipLimit + '. Finish a task before you start another.', 'warn', { duration: 6000 });
+    }
+  } else {
+    announce('Reordered "' + task.title + '".');
+  }
 }
 
 function moveTask(id, direction) {
@@ -419,9 +774,18 @@ function moveTask(id, direction) {
   const newIndex = STATUSES.indexOf(task.status) + direction;
   if (newIndex < 0 || newIndex >= STATUSES.length) return;
 
-  task.status = STATUSES[newIndex];
+  placeTask(id, STATUSES[newIndex], null);
+}
+
+function cyclePriority(id) {
+  const task = tasks.find(function (t) { return t.id === id; });
+  if (!task) return;
+
+  checkpoint();
+  task.priority = PRIORITIES[(PRIORITIES.indexOf(task.priority) + 1) % PRIORITIES.length];
   saveTasks();
   render();
+  announce('Priority set to ' + PRIORITY_LABELS[task.priority] + '.');
 }
 
 function deleteTask(id) {
@@ -430,42 +794,81 @@ function deleteTask(id) {
 
   if (!confirm('Delete "' + task.title + '"?')) return;
 
+  checkpoint();
   tasks = tasks.filter(function (t) { return t.id !== id; });
   saveTasks();
   render();
+  board.focus({ preventScroll: true });
+  announce('Deleted "' + task.title + '".');
+}
+
+function clearDone() {
+  const finished = countByStatus('done');
+
+  if (finished === 0) {
+    showStatus('There are no finished tasks to clear.', 'info', { duration: 4000 });
+    return;
+  }
+
+  checkpoint();
+  tasks = tasks.filter(function (t) { return t.status !== 'done'; });
+  saveTasks();
+  render();
+  showStatus('Cleared ' + finished + ' finished ' + (finished === 1 ? 'task.' : 'tasks.'), 'success', {
+    duration: 8000,
+    action: { label: 'Undo', handler: undo }
+  });
 }
 
 function clearBoard() {
   if (tasks.length === 0) {
-    showStatus('The board is already empty.', 'info');
+    showStatus('The board is already empty.', 'info', { duration: 4000 });
     return;
   }
 
-  if (!confirm('Delete all ' + tasks.length + ' tasks? This cannot be undone.')) return;
+  if (!confirm('Delete all ' + tasks.length + ' tasks?')) return;
 
+  checkpoint();
   tasks = [];
   saveTasks();
   render();
-  showStatus('Board cleared.', 'success');
+  showStatus('Board cleared.', 'success', {
+    duration: 8000,
+    action: { label: 'Undo', handler: undo }
+  });
 }
 
-function saveEdit(id, newTitle) {
-  if (editingId !== id) return;
+function startEdit(id) {
+  editingId = id;
+  render();
 
-  const title = newTitle.trim();
+  const editInput = board.querySelector('.task-edit-input');
+  if (editInput) {
+    editInput.focus();
+    editInput.select();
+  }
+}
+
+function saveEdit(id, newTitle, refocus) {
+  if (editingId !== id) return;   // guard: already saved or cancelled
+
+  const title = newTitle.trim().slice(0, 80);
   const task = tasks.find(function (t) { return t.id === id; });
+  editingId = null;
 
   if (task && title !== '' && title !== task.title) {
+    checkpoint();
     task.title = title;
     saveTasks();
+    announce('Renamed the task to "' + title + '".');
   }
 
-  editingId = null;
   render();
+  if (refocus) focusCard(id);
 }
 
 /* ==========================================================
-   10. DATA TOOLS: API import, backup export, backup restore
+   12. DATA TOOLS: API import, backup export, backup restore
    ========================================================== */
 
 function formatTitle(rawTitle) {
@@ -474,7 +877,6 @@ function formatTitle(rawTitle) {
 }
 
 async function importSampleTasks() {
-  // Loading state
   importButton.disabled = true;
   importButton.textContent = 'Importing...';
   showStatus('Importing sample tasks...', 'info');
@@ -498,7 +900,7 @@ async function importSampleTasks() {
 
     // Skip anything already imported, so clicking twice doesn't duplicate
     const importedBefore = new Set(tasks.map(function (t) { return t.source; }));
-    const now = Date.now();
+    const baseId = nextId();
     const fresh = [];
 
     items.forEach(function (item, index) {
@@ -509,47 +911,50 @@ async function importSampleTasks() {
       due.setDate(due.getDate() + SAMPLE_DUE_OFFSETS[index % SAMPLE_DUE_OFFSETS.length]);
 
       fresh.push({
-        id: now + index,                                  // +index keeps every id unique
+        id: baseId + index,
         title: formatTitle(item.title),
         priority: SAMPLE_PRIORITIES[index % SAMPLE_PRIORITIES.length],
-        status: item.completed ? 'done' : 'todo',         // completed -> Done, otherwise To Do
+        status: item.completed ? 'done' : 'todo',   // completed -> Done, otherwise To do
         due: toISODate(due),
         source: source
       });
     });
 
     if (fresh.length === 0) {
-      showStatus('Those sample tasks are already on your board.', 'info');
+      showStatus('Those sample tasks are already on your board.', 'info', { duration: 5000 });
       return;
     }
 
+    checkpoint();
     tasks = tasks.concat(fresh);
     resetFilters();
     saveTasks();
     render();
-    showStatus('Imported ' + fresh.length + ' sample tasks.', 'success');
+    showStatus('Imported ' + fresh.length + ' sample tasks.', 'success', {
+      duration: 8000,
+      action: { label: 'Undo', handler: undo }
+    });
   } catch (error) {
     console.error('Import failed:', error);
 
-    const timedOut = error.name === 'AbortError';
     showStatus(
-      timedOut
-        ? 'The request took too long. Please try again.'
+      error.name === 'AbortError'
+        ? 'The request took too long. Check your connection and try again.'
         : "Couldn't import sample tasks. Check your internet connection and try again.",
       'error',
-      { retry: importSampleTasks }
+      { action: { label: 'Try again', handler: importSampleTasks } }
     );
   } finally {
     // finally runs on success AND on error, so the button never stays stuck
     clearTimeout(timeout);
     importButton.disabled = false;
-    importButton.textContent = '✨ Import sample tasks';
+    importButton.textContent = 'Import samples';
   }
 }
 
 function exportBackup() {
   if (tasks.length === 0) {
-    showStatus('Nothing to export yet. Add a task first.', 'info');
+    showStatus('There is nothing to export yet. Add a task first.', 'info', { duration: 4000 });
     return;
   }
 
@@ -569,7 +974,7 @@ function exportBackup() {
   link.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
 
-  showStatus('Backup downloaded (' + tasks.length + ' tasks).', 'success');
+  showStatus('Backup downloaded with ' + tasks.length + ' tasks.', 'success');
 }
 
 async function restoreBackup(file) {
@@ -582,21 +987,25 @@ async function restoreBackup(file) {
 
     if (!confirm('Replace the current board with ' + restored.length + ' tasks from this file?')) return;
 
+    checkpoint();
     tasks = restored;
     resetFilters();
     saveTasks();
     render();
-    showStatus('Restored ' + restored.length + ' tasks from backup.', 'success');
+    showStatus('Restored ' + restored.length + ' tasks from your backup.', 'success', {
+      duration: 8000,
+      action: { label: 'Undo', handler: undo }
+    });
   } catch (error) {
     console.error('Restore failed:', error);
-    showStatus("That file isn't a valid TaskFlow backup.", 'error');
+    showStatus("That file isn't a TaskFlow backup. Choose a .json file you exported from TaskFlow.", 'error');
   } finally {
     restoreInput.value = '';   // lets you pick the same file again
   }
 }
 
 /* ==========================================================
-   11. EVENTS
+   13. EVENTS
    ========================================================== */
 
 // --- Add a task ---
@@ -608,6 +1017,7 @@ form.addEventListener('submit', function (event) {
   if (title === '') {
     titleInput.classList.add('input-error');
     titleInput.focus();
+    showStatus('Type a task title before you add it.', 'error', { duration: 4000 });
     return;
   }
 
@@ -623,10 +1033,9 @@ titleInput.addEventListener('input', function () {
   titleInput.classList.remove('input-error');
 });
 
-// --- Search: runs on every keystroke ---
+// --- Search, filters, sort, work limit ---
 searchInput.addEventListener('input', function () {
   searchTerm = searchInput.value.trim().toLowerCase();
-  saveSettings();
   render();
 });
 
@@ -634,7 +1043,6 @@ searchInput.addEventListener('keydown', function (event) {
   if (event.key === 'Escape') {
     searchInput.value = '';
     searchTerm = '';
-    saveSettings();
     render();
   }
 });
@@ -651,33 +1059,53 @@ sortSelect.addEventListener('change', function () {
   render();
 });
 
-// --- Data tools and theme ---
+chipsBox.addEventListener('click', function (event) {
+  const chip = event.target.closest('[data-quick]');
+  if (!chip) return;
+
+  quickFilter = chip.dataset.quick;
+  saveSettings();
+  render();
+});
+
+wipInput.addEventListener('change', function () {
+  const value = Math.round(Number(wipInput.value));
+  wipLimit = Number.isFinite(value) ? Math.min(20, Math.max(1, value)) : DEFAULT_WIP_LIMIT;
+  wipInput.value = wipLimit;
+  saveSettings();
+  render();
+});
+
+// --- Data tools, undo, redo, theme ---
 importButton.addEventListener('click', importSampleTasks);
 exportButton.addEventListener('click', exportBackup);
+clearDoneButton.addEventListener('click', clearDone);
 clearButton.addEventListener('click', clearBoard);
 restoreButton.addEventListener('click', function () { restoreInput.click(); });
+undoButton.addEventListener('click', undo);
+redoButton.addEventListener('click', redo);
+themeToggle.addEventListener('click', toggleTheme);
 
 restoreInput.addEventListener('change', function () {
   if (restoreInput.files.length > 0) restoreBackup(restoreInput.files[0]);
 });
 
-themeToggle.addEventListener('click', function () {
-  const current = document.documentElement.getAttribute('data-theme');
-  applyTheme(current === 'dark' ? 'light' : 'dark');
-});
-
 // --- Event delegation: ONE click listener for every card button ---
 board.addEventListener('click', function (event) {
   const button = event.target.closest('button');
-  if (!button) return;
+  if (!button || !button.dataset.action) return;
 
   const id = Number(button.dataset.id);   // dataset values are strings, so convert
   const action = button.dataset.action;
 
-  if (action === 'left') {
-    moveTask(id, -1);
-  } else if (action === 'right') {
-    moveTask(id, 1);
+  if (action === 'left' || action === 'right') {
+    moveTask(id, action === 'left' ? -1 : 1);
+    restoreFocus(id, action);
+  } else if (action === 'priority') {
+    cyclePriority(id);
+    restoreFocus(id, 'priority');
+  } else if (action === 'edit') {
+    startEdit(id);
   } else if (action === 'delete') {
     deleteTask(id);
   }
@@ -688,38 +1116,157 @@ board.addEventListener('dblclick', function (event) {
   if (!(event.target instanceof Element)) return;
 
   const title = event.target.closest('.task-title');
-  if (!title) return;
-
-  editingId = Number(title.dataset.id);
-  render();
-
-  const editInput = board.querySelector('.task-edit-input');
-  if (editInput) {
-    editInput.focus();
-    editInput.select();
-  }
+  if (title) startEdit(Number(title.dataset.id));
 });
 
+// --- Keyboard: edit box, plus shortcuts when a card itself has focus ---
 board.addEventListener('keydown', function (event) {
-  if (!event.target.matches('.task-edit-input')) return;
+  const target = event.target;
 
-  if (event.key === 'Enter') {
-    saveEdit(Number(event.target.dataset.id), event.target.value);
-  } else if (event.key === 'Escape') {
-    editingId = null;
-    render();
+  if (target.matches('.task-edit-input')) {
+    if (event.key === 'Enter') {
+      saveEdit(Number(target.dataset.id), target.value, true);
+    } else if (event.key === 'Escape') {
+      const id = Number(target.dataset.id);
+      editingId = null;
+      render();
+      focusCard(id);
+    }
+    return;
+  }
+
+  if (!target.classList.contains('task-card')) return;   // only when the card itself is focused
+
+  const id = Number(target.dataset.id);
+
+  if (event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    event.preventDefault();
+    moveTask(id, event.key === 'ArrowLeft' ? -1 : 1);
+    focusCard(id);
+  } else if (event.key === 'Enter' || event.key === 'F2') {
+    event.preventDefault();
+    startEdit(id);
+  } else if (event.key === 'Delete') {
+    event.preventDefault();
+    deleteTask(id);
   }
 });
 
 board.addEventListener('focusout', function (event) {
   if (!event.target.matches('.task-edit-input')) return;
-  saveEdit(Number(event.target.dataset.id), event.target.value);
+  saveEdit(Number(event.target.dataset.id), event.target.value, false);
 });
 
-// --- Shortcuts: "/" focuses search, "N" focuses the new-task box ---
-document.addEventListener('keydown', function (event) {
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
+/* ---------- Drag and drop ---------- */
 
+function getLane(target) {
+  return target instanceof Element ? target.closest('.lane') : null;
+}
+
+// Finds the card the dragged card should be placed ABOVE (null = end of the list)
+function getCardAfter(list, y) {
+  const cards = Array.from(list.querySelectorAll('.task-card:not(.dragging)'));
+
+  return cards.find(function (card) {
+    const box = card.getBoundingClientRect();
+    return y < box.top + box.height / 2;
+  }) || null;
+}
+
+function clearDropMarkers() {
+  board.querySelectorAll('.drag-over, .would-exceed, .drop-above, .drop-end').forEach(function (element) {
+    element.classList.remove('drag-over', 'would-exceed', 'drop-above', 'drop-end');
+  });
+}
+
+function clearDragState() {
+  draggedId = null;
+  clearDropMarkers();
+  board.querySelectorAll('.dragging').forEach(function (card) {
+    card.classList.remove('dragging');
+  });
+}
+
+board.addEventListener('dragstart', function (event) {
+  if (!(event.target instanceof Element)) return;
+
+  const card = event.target.closest('.task-card');
+  if (!card) return;
+
+  draggedId = Number(card.dataset.id);
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', String(draggedId));   // Firefox needs this
+
+  // Wait one tick so the browser takes its drag picture before the card fades
+  setTimeout(function () { card.classList.add('dragging'); }, 0);
+});
+
+board.addEventListener('dragover', function (event) {
+  if (draggedId === null) return;   // ignore files or text dragged in from elsewhere
+
+  const lane = getLane(event.target);
+  if (!lane) return;
+
+  event.preventDefault();           // REQUIRED, otherwise drop never fires
+  event.dataTransfer.dropEffect = 'move';
+
+  clearDropMarkers();
+  lane.classList.add('drag-over');
+
+  // Warn when this drop would push In progress over its limit
+  const dragged = tasks.find(function (t) { return t.id === draggedId; });
+  if (lane.dataset.status === 'doing' && dragged && dragged.status !== 'doing' && countByStatus('doing') >= wipLimit) {
+    lane.classList.add('would-exceed');
+  }
+
+  if (sortMode === 'manual') {
+    const list = lane.querySelector('.task-list');
+    const after = getCardAfter(list, event.clientY);
+
+    if (after) {
+      after.classList.add('drop-above');
+    } else {
+      list.classList.add('drop-end');
+    }
+  }
+});
+
+board.addEventListener('dragleave', function (event) {
+  const lane = getLane(event.target);
+  if (!lane) return;
+  if (lane.contains(event.relatedTarget)) return;   // still inside the lane
+
+  lane.classList.remove('drag-over', 'would-exceed');
+  lane.querySelectorAll('.drop-above, .drop-end').forEach(function (element) {
+    element.classList.remove('drop-above', 'drop-end');
+  });
+});
+
+board.addEventListener('drop', function (event) {
+  const lane = getLane(event.target);
+  if (!lane) return;
+
+  event.preventDefault();
+
+  const id = draggedId !== null ? draggedId : Number(event.dataTransfer.getData('text/plain'));
+
+  // Work out the position BEFORE clearing the markers
+  const list = lane.querySelector('.task-list');
+  const after = sortMode === 'manual' ? getCardAfter(list, event.clientY) : null;
+  const beforeId = after ? Number(after.dataset.id) : null;
+
+  clearDragState();   // remove highlights on drop so they never get stuck
+
+  if (Number.isFinite(id)) {
+    placeTask(id, lane.dataset.status, beforeId);
+  }
+});
+
+board.addEventListener('dragend', clearDragState);   // also covers drops outside any lane
+
+/* ---------- Shortcuts and multi-tab sync ---------- */
+
+document.addEventListener('keydown', function (event) {
   const active = document.activeElement;
   const typing = active && (
     active.tagName === 'INPUT' ||
@@ -728,6 +1275,22 @@ document.addEventListener('keydown', function (event) {
     active.isContentEditable
   );
   if (typing) return;
+
+  // Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo
+  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    const key = event.key.toLowerCase();
+
+    if (key === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      undo();
+    } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+      event.preventDefault();
+      redo();
+    }
+    return;
+  }
+
+  if (event.altKey || event.metaKey || event.ctrlKey) return;
 
   if (event.key === '/') {
     event.preventDefault();
@@ -738,7 +1301,7 @@ document.addEventListener('keydown', function (event) {
   }
 });
 
-// --- If another browser tab changes the board, update this tab too ---
+// If another browser tab changes the board, update this tab too
 window.addEventListener('storage', function (event) {
   if (event.key === STORAGE_KEY) {
     tasks = loadTasks();
@@ -747,9 +1310,9 @@ window.addEventListener('storage', function (event) {
 });
 
 /* ==========================================================
-   12. START
+   14. START
    ========================================================== */
 
 loadSettings();
-applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+syncThemeButton();
 render();

@@ -17,46 +17,6 @@
   }
 
   /* ----------------------------------------------------------
-     0. Workspace overview: live KPI cards (read-only enhancement)
-     ---------------------------------------------------------- */
-
-  const dateLabel = $('#intro-date');
-  if (dateLabel) {
-    dateLabel.textContent = new Intl.DateTimeFormat(undefined, {
-      weekday: 'short', month: 'short', day: 'numeric'
-    }).format(new Date()).toUpperCase();
-  }
-
-  function updateOverview() {
-    const todo = readCount('legend-todo');
-    const doing = readCount('legend-doing');
-    const done = readCount('legend-done');
-    const total = todo + doing + done;
-    const overdueChip = document.querySelector('.chip[data-quick="overdue"] .chip-count');
-    const overdue = overdueChip ? Number(overdueChip.textContent) || 0 : 0;
-    const set = function (id, value) {
-      const node = document.getElementById(id);
-      if (node) node.textContent = String(value);
-    };
-    set('stat-total', total);
-    set('stat-active', doing);
-    set('stat-complete', done);
-    set('stat-overdue', overdue);
-    set('stat-complete-note', total ? Math.round(done / total * 100) + '% of all tasks completed' : 'Wins worth celebrating');
-  }
-
-  // The core app owns task data. Observe its rendered counters so this layer
-  // never duplicates or replaces the existing task logic.
-  const overviewObserver = new MutationObserver(updateOverview);
-  ['legend-todo', 'legend-doing', 'legend-done'].forEach(function (id) {
-    const node = document.getElementById(id);
-    if (node) overviewObserver.observe(node, { childList: true, characterData: true, subtree: true });
-  });
-  const boardNode = $('#board');
-  if (boardNode) overviewObserver.observe(boardNode, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-overdue'] });
-  updateOverview();
-
-  /* ----------------------------------------------------------
      1. Elements (script.js owns the logic; this file only clicks and styles)
      ---------------------------------------------------------- */
 
@@ -235,7 +195,6 @@
       baseRender.apply(this, arguments);
 
       updateGauge();
-      updateOverview();
       if (animate) playMoves(before);
 
       const allDone = isAllDone();
